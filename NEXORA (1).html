@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NEXORA</title>
+<style>
+:root{--a:#2fd6ff;--b:#9b6bff;--bg:#070a16;--card:#10162cee;--tx:#eaf0ff;--mu:#9aa6c8;--ok:#4be3a0;--no:#ffb454}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,Segoe UI,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.screen{position:fixed;inset:0;z-index:5;display:flex;overflow:auto;padding:16px;background:#070a16d9}
+.screen.hide,.hide{display:none!important}
+.box{margin:auto;width:100%;max-width:640px;background:var(--card);border:1px solid #2fd6ff55;border-radius:16px;padding:20px;box-shadow:0 0 40px #9b6bff33}
+h1{font-size:2.4rem;letter-spacing:.35em;text-align:center}
+h2{color:var(--a);margin-bottom:8px}
+.tag{text-align:center;color:var(--mu);letter-spacing:.12em;font-size:.75rem;margin-bottom:16px}
+button{font:inherit;color:var(--tx);background:#1a2244;border:1px solid #2fd6ff66;border-radius:10px;padding:10px 16px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--a);outline:2px solid #2fd6ff55}
+button.main{background:linear-gradient(90deg,#1273c4,#6d3fd6)}
+button:disabled{opacity:.4;cursor:default}
+.col{display:flex;flex-direction:column;gap:10px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+input[type=text],textarea,select{font:inherit;width:100%;background:#050813;color:var(--tx);border:1px solid #2fd6ff55;border-radius:8px;padding:8px}
+textarea{font:14px/1.5 Consolas,monospace;min-height:210px;white-space:pre;tab-size:4}
+pre{background:#050813;border-radius:8px;padding:10px;white-space:pre-wrap;font:13px Consolas,monospace;margin-top:10px;max-height:180px;overflow:auto}
+.mu{color:var(--mu);font-size:.9rem}
+label{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:8px 0}
+#hud{position:fixed;top:0;left:0;right:0;z-index:2;display:flex;justify-content:space-between;gap:8px;padding:10px;pointer-events:none}
+#hud>*{pointer-events:auto}
+#goal{background:var(--card);border-radius:10px;padding:8px 12px;font-size:.85rem;max-width:70%}
+#act{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);z-index:3}
+#pad{position:fixed;left:14px;bottom:14px;z-index:3;display:grid;grid-template-columns:repeat(3,52px);gap:6px}
+#pad button{height:48px;padding:0;user-select:none;touch-action:none}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:3px;background:var(--a);z-index:1}
+#toast{position:fixed;left:50%;top:80px;transform:translateX(-50%);z-index:9;background:var(--card);border:1px solid var(--a);border-radius:10px;padding:8px 14px;width:min(90%,460px);text-align:center}
+.gift{font-size:5rem;text-align:center;display:block;width:100%;background:none;border:0}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.stat div{background:#050813;border-radius:10px;padding:10px;text-align:center}.stat b{display:block;font-size:1.4rem;color:var(--a)}
+.conf{position:fixed;top:-12px;width:8px;height:12px;z-index:8;animation:fall 2.4s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(600deg)}}
+body.cb{--a:#56b4e9;--b:#e69f00;--ok:#56b4e9;--no:#e69f00}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cross" class="hide"></div>
+<div id="hud" class="hide"><div id="goal"></div><button id="pauseBtn">⏸ Pause</button></div>
+<button id="act" class="main hide">Inspect (E)</button>
+<div id="pad" class="hide">
+<button data-k="q" aria-label="Turn left">⟲</button><button data-k="w" aria-label="Forward">▲</button><button data-k="r" aria-label="Turn right">⟳</button>
+<button data-k="a" aria-label="Left">◀</button><button data-k="s" aria-label="Back">▼</button><button data-k="d" aria-label="Right">▶</button></div>
+<div id="screen" class="screen"><div class="box" id="box"></div></div>
+<div id="toast" class="hide"></div>
+
+<script>
+"use strict";
+/* ========== GAME DATA ========== (puthu mission add panna inga edit pannunga) */
+const C=(title,lesson,task,starter,tests,hints,sol)=>({title,lesson,task,starter,tests,hints,sol});
+const LEVELS=[
+{name:"Cyber City",topic:"Basics",col:"#2fd6ff",npc:"Officer Nila",gift:"🕶️ Neon Visor",badge:"First Signal",
+story:"City-oda main gate lock aayiduchu. 'Ghost' nu oru unknown hacker code-a maathittaan.",
+clues:[["Broken Terminal","Screen-la: 'Key-a double pannu.'"],["Torn Note","'Gate-ku oru function venum.'"],["Camera Log","Night 2:14-ku blue jacket potta aal gate kitta irundhaan."]],
+easy:C("Gate Unlock","def name(x): nu function ezhuthi, return use panni value thirupi anuppalaam. * na multiply.","unlock(code) function: code-oda double value return pannanum.","def unlock(code):\n    # return the double of code\n    ",[["unlock(21)","42"],["unlock(0)","0"],["unlock(-4)","-8"]],["return nu ezhuthi value anuppunga.","Double na code * 2.","return code * 2"],"def unlock(code):\n    return code * 2"),
+hard:C("ID Badge","f-string: f\"{a}-{b}\" variables-a text-kulla vaikkum.","badge(name, num) function: 'Nila-7' maadhiri text return pannanum.","def badge(name, num):\n    ",[["badge('Nila',7)","'Nila-7'"],["badge('Ghost',99)","'Ghost-99'"]],["Rendu value-a '-' potu serkanum.","f-string try pannunga.","return f\"{name}-{num}\""],"def badge(name, num):\n    return f\"{name}-{num}\"")},
+{name:"Logic Vault",topic:"Conditions & Loops",col:"#ffc857",npc:"Vault Keeper Arjun",gift:"🧥 Golden Coat",badge:"Vault Breaker",
+story:"Vault-la irundha memory crystal kaanom. Vault sila numbers-ku mattum thirakkum.",
+clues:[["Number Panel","Even number buttons-la mattum fingerprint irukku."],["Dusty Ledger","'Remainder 0 na even.'"],["Footprint","Periya boots. Security team boots illa."]],
+easy:C("Even Lock","n % 2 na 2-aala divide panna remainder. == compare pannum.","is_even(n): even na True, illana False return pannanum.","def is_even(n):\n    ",[["is_even(4)","True"],["is_even(7)","False"],["is_even(0)","True"]],["% operator use pannunga.","Even na n % 2 == 0.","return n % 2 == 0"],"def is_even(n):\n    return n % 2 == 0"),
+hard:C("Vault Sum","for i in range(1, n+1): 1 mudhal n varaikkum loop.","sum_even(n): 1 to n-la irukkura even numbers total return pannanum.","def sum_even(n):\n    total = 0\n    ",[["sum_even(6)","12"],["sum_even(1)","0"],["sum_even(10)","30"]],["Loop pottu even-a check pannunga.","if i % 2 == 0: total += i","Loop mudinja apram return total."],"def sum_even(n):\n    total = 0\n    for i in range(2, n+1, 2):\n        total += i\n    return total")},
+{name:"Robot City",topic:"Functions & Data",col:"#4be3a0",npc:"Robot R-7",gift:"🤖 Robo Gloves",badge:"Robot Friend",
+story:"Robots ellam freeze aayiduchu. Avanga memory list kozhambi pochu.",
+clues:[["Frozen Robot","Last message: 'strongest signal-a kandupidi.'"],["Battery Rack","Oru battery thiruda pattirukku."],["Voice Chip","'Archive... key... Archive...'"]],
+easy:C("Strongest Signal","List na [1,5,3]. max() periya value tharum.","largest(nums): list-la periya number return pannanum.","def largest(nums):\n    ",[["largest([3,9,2])","9"],["largest([-5,-1,-8])","-1"],["largest([7])","7"]],["Built-in function irukku.","max() pathi yosinga.","return max(nums)"],"def largest(nums):\n    return max(nums)"),
+hard:C("Word Memory","Dictionary: d[w] = d.get(w, 0) + 1 count panna use aagum.","count_words(words): ovvoru word ethana thadava nu dictionary return pannanum.","def count_words(words):\n    result = {}\n    ",[["count_words(['a','b','a'])","{'a':2,'b':1}"],["count_words([])","{}"]],["for w in words: loop podunga.","result.get(w, 0) use pannunga.","result[w] = result.get(w, 0) + 1"],"def count_words(words):\n    result = {}\n    for w in words:\n        result[w] = result.get(w, 0) + 1\n    return result")},
+{name:"Lost Archive",topic:"Errors & Exceptions",col:"#ff8f70",npc:"Archivist Meera",gift:"📜 Ancient Cape",badge:"Archive Reader",
+story:"Pazhaya records corrupt aayiduchu. Bad data program-a crash pannudhu.",
+clues:[["Burnt File","'Zero-aala divide pannaadha.'"],["Library Card","Kadaisiya eduthavar: Dr. Vex."],["Hidden Drawer","Core access pass-oda empty cover."]],
+easy:C("Safe Divide","try: ... except ZeroDivisionError: crash aagaama handle pannum.","safe_div(a, b): a / b return pannanum. b zero na None.","def safe_div(a, b):\n    ",[["safe_div(10,2)","5.0"],["safe_div(5,0)","None"]],["b zero-va irundha enna aagum?","try/except illa if b == 0.","if b == 0: return None, illana return a / b"],"def safe_div(a, b):\n    if b == 0:\n        return None\n    return a / b"),
+hard:C("Repair Records","int('abc') ValueError tharum. try/except-la pidikkalaam.","total_numbers(items): text list-la number-a maatha mudinjadha mattum kootti return pannanum.","def total_numbers(items):\n    total = 0\n    ",[["total_numbers(['5','x','10'])","15"],["total_numbers(['a'])","0"],["total_numbers(['-2','2','3'])","3"]],["Loop-kulla try podunga.","total += int(item)","except ValueError: pass"],"def total_numbers(items):\n    total = 0\n    for item in items:\n        try:\n            total += int(item)\n        except ValueError:\n            pass\n    return total")},
+{name:"Algorithm World",topic:"Algorithms & OOP",col:"#ff6bd0",npc:"Professor Kavin",gift:"⚡ Algorithm Aura",badge:"Algorithm Mind",
+story:"Ghost oda messages reverse-a ezhudhi irukku. Bridge thirakka algorithm venum.",
+clues:[["Mirror Wall","'Pinnaadi irundhu padi.'"],["Stack of Plates","'Kadaisiya vechadhu mudhalla varum.'"],["Lab Diary","Dr. Vex: 'En project-a yaarum mathikkala.'"]],
+easy:C("Mirror Message","s[::-1] string-a thiruppum.","reverse(s): string-a thiruppi return pannanum.","def reverse(s):\n    ",[["reverse('xev')","'vex'"],["reverse('')","''"]],["Slicing use pannunga.","Step -1.","return s[::-1]"],"def reverse(s):\n    return s[::-1]"),
+hard:C("Build a Stack","class-la __init__ data create pannum; self.items list.","class Stack: push(x), pop() (kadaisi item return), size() methods ezhuthunga.","class Stack:\n    def __init__(self):\n        self.items = []\n\n    # push, pop, size\n",[["(lambda s:[s.push(1),s.push(2),s.pop(),s.size()][2:])(Stack())","[2,1]"]],["Moonu methods venum, ellathukkum self.","List-oda append() and pop().","def size(self): return len(self.items)"],"class Stack:\n    def __init__(self):\n        self.items = []\n    def push(self, x):\n        self.items.append(x)\n    def pop(self):\n        return self.items.pop()\n    def size(self):\n        return len(self.items)")},
+{name:"NEXORA Core",topic:"Final Investigation",col:"#9b6bff",npc:"AI Core ORA",gift:"👑 Master Detective Crown",badge:"NEXORA Master",
+story:"Kadaisi mission! Core-a shut down panna Ghost try pannraan. Code-a decrypt panni avan yaaru nu sollunga.",
+clues:[["Core Console","Cipher: ovvoru letter-um munnaadi thalla pattirukku."],["Access Log","Login ID: V-E-X. Time 2:14."],["Blue Jacket","Jacket pocket-la Dr. Vex ID card."]],
+easy:C("Caesar Decrypt","ord('a') = 97, chr(97) = 'a'. % 26 alphabet-a suthum.","decrypt(s, k): small letters mattum irukkura s-la ovvoru letter-ayum k step pinnaadi nagarthunga.","def decrypt(s, k):\n    result = ''\n    ",[["decrypt('yha',3)","'vex'"],["decrypt('abc',1)","'zab'"]],["Ovvoru letter-kum loop.","(ord(ch) - ord('a') - k) % 26","result += chr(that + ord('a'))"],"def decrypt(s, k):\n    result = ''\n    for ch in s:\n        result += chr((ord(ch) - 97 - k) % 26 + 97)\n    return result"),
+hard:C("Mirror Password","isalnum() letter/number-a check pannum, lower() small letter aakkum.","is_palindrome(s): space, symbols, capital ignore panni palindrome na True.","def is_palindrome(s):\n    ",[["is_palindrome('Never odd or even')","True"],["is_palindrome('NEXORA')","False"],["is_palindrome('A man, a plan, a canal: Panama')","True"]],["Mudhalla s-a clean pannunga.","''.join(c.lower() for c in s if c.isalnum())","return t == t[::-1]"],"def is_palindrome(s):\n    t = ''.join(c.lower() for c in s if c.isalnum())\n    return t == t[::-1]")}
+];
+const BONUS=C("Secret Bonus: FizzBuzz","Condition order mukkiyam.","fizz(n): 15-aala divide aana 'FizzBuzz', 3 na 'Fizz', 5 na 'Buzz', illana n.","def fizz(n):\n    ",[["fizz(15)","'FizzBuzz'"],["fizz(9)","'Fizz'"],["fizz(10)","'Buzz'"],["fizz(7)","7"]],["15 check mudhalla.","n % 15 == 0","if / elif / elif / else"],"def fizz(n):\n    if n%15==0: return 'FizzBuzz'\n    if n%3==0: return 'Fizz'\n    if n%5==0: return 'Buzz'\n    return n");
+
+/* ========== SAVE ========== */
+const fresh=()=>({name:"Detective",unlocked:0,xp:0,keys:0,done:{},gifts:[],badges:[],log:[],runs:0,passed:0,bonus:false,ending:"",w:[0.5,-1.2,1.5,-0.3],set:{sens:1,bright:1,sound:true,motion:false,cb:false,low:false,font:16}});
+let S=fresh();
+try{const d=JSON.parse(localStorage.getItem("nexora1"));if(d)S=Object.assign(S,d,{set:Object.assign(S.set,d.set)})}catch(e){}
+const save=()=>{try{localStorage.setItem("nexora1",JSON.stringify(S))}catch(e){}};
+
+/* ========== HELPERS ========== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function show(html){$("#box").innerHTML=html;$("#screen").classList.remove("hide");paused=true;keys={};hud(false)}
+function on(id,fn){const e=document.getElementById(id);if(e)e.onclick=fn}
+let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.remove("hide");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add("hide"),3500)}
+let AC;function beep(...f){if(!S.set.sound)return;try{AC=AC||new AudioContext();f.forEach((hz,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.12;o.frequency.value=hz;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.2)})}catch(e){}}
+function applySet(){document.body.classList.toggle("cb",S.set.cb);document.documentElement.style.fontSize=S.set.font+"px";$("#c").style.filter=`brightness(${S.set.bright})`;resize()}
+const rank=()=>1+Math.floor(S.xp/300);
+
+/* ========== ADAPTIVE ML (tiny logistic regression) ========== */
+const feats=()=>[1,0,S.runs?S.passed/S.runs:0.5,Object.keys(S.done).length/6];
+const predict=h=>{const x=feats();x[1]=h;return 1/(1+Math.exp(-x.reduce((s,v,i)=>s+v*S.w[i],0)))};
+function learn(h,ok){const x=feats(),p=predict(h);x[1]=h;S.w=S.w.map((w,i)=>w+0.25*((ok?1:0)-p)*x[i])}
+
+/* ========== PYTHON ENGINE (isolated Web Worker + time limit) ========== */
+const PY="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+const HARNESS=`
+import io, json, contextlib, traceback
+def _run(code, tests):
+    buf = io.StringIO()
+    res = {"out": "", "error": "", "fails": [], "ok": False}
+    ns = {"__name__": "__main__"}
+    with contextlib.redirect_stdout(buf):
+        try:
+            exec(compile(code, "your_code", "exec"), ns)
+            for expr, want in json.loads(tests):
+                got = eval(expr, ns)
+                exp = eval(want)
+                if got != exp or (isinstance(exp, bool) != isinstance(got, bool)):
+                    res["fails"].append(f"{expr} -> got {got!r}, expected {exp!r}")
+            res["ok"] = not res["fails"]
+        except BaseException as e:
+            line = getattr(e, "lineno", None)
+            for f in traceback.extract_tb(e.__traceback__):
+                if f.filename == "your_code": line = f.lineno
+            res["error"] = f"{type(e).__name__}: {e}" + (f" (line {line})" if line else "")
+    res["out"] = buf.getvalue()[:3000]
+    return json.dumps(res)
+`;
+let worker,ready,waiting={};
+function startPy(){
+ const src=`importScripts("${PY}pyodide.js");let py;
+ const boot=loadPyodide({indexURL:"${PY}"}).then(p=>{py=p;py.runPython(${JSON.stringify(HARNESS)});postMessage({ready:1})}).catch(e=>postMessage({fail:String(e)}));
+ onmessage=async e=>{await boot;try{const f=py.globals.get("_run");const r=f(e.data.code,e.data.tests);f.destroy();postMessage({id:e.data.id,r})}catch(x){postMessage({id:e.data.id,r:JSON.stringify({out:"",error:String(x),fails:[],ok:false})})}};`;
+ worker=new Worker(URL.createObjectURL(new Blob([src],{type:"text/javascript"})));
+ ready=new Promise((res,rej)=>{
+  worker.onerror=()=>rej("load");
+  worker.onmessage=e=>{if(e.data.ready)res();else if(e.data.fail)rej("load");else if(waiting[e.data.id]){waiting[e.data.id](JSON.parse(e.data.r));delete waiting[e.data.id]}};
+ });
+ ready.catch(()=>{worker.terminate();worker=null});
+}
+async function runPy(code,tests){
+ if(!worker)startPy();
+ await ready;
+ return new Promise(res=>{const id=Math.random();const t=setTimeout(()=>{delete waiting[id];worker.terminate();worker=null;res({out:"",error:"TimeoutError: 6 seconds-ku mela odudhu. Infinite loop irukka nu paarunga.",fails:[],ok:false})},6000);
+  waiting[id]=r=>{clearTimeout(t);res(r)};worker.postMessage({id,code,tests:JSON.stringify(tests)})});
+}
+function explain(err){
+ const m={SyntaxError:"Spelling / symbol thappu. ':' , bracket, quotes check pannunga.",IndentationError:"Space alignment thappu. def/if/for keezha 4 space venum.",NameError:"Indha peyar define aagala. Spelling, capital letter check pannunga.",TypeError:"Type mix aagudhu (text + number), illa argument count thappu.",IndexError:"List-la illaadha position-a kekkareenga.",KeyError:"Dictionary-la andha key illa. .get() use pannunga.",ZeroDivisionError:"Zero-aala divide panna mudiyaadhu.",AttributeError:"Andha method/property illa. Class-la method ezhudhineengala?",TimeoutError:"Loop mudiyala."};
+ const k=Object.keys(m).find(k=>err.startsWith(k));return k?"🤖 ORA: "+m[k]:"🤖 ORA: Error line-a paathu oru oru step-a check pannunga.";
+}
+
+/* ========== CODING LAB ========== */
+function lab(ch,opt){
+ let hint=0,tries=0,busy=false;
+ show(`<h2>🐍 ${esc(ch.title)}</h2>${opt.who?`<p><b>${esc(opt.who)}</b> turn</p>`:""}
+ <p class="mu">📘 ${esc(ch.lesson)}</p><p style="margin:8px 0"><b>Mission:</b> ${esc(ch.task)}</p>
+ <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+ <div class="row"><button class="main" id="run">▶ Run & Check</button>${opt.noHint?"":'<button id="hint">💡 Hint</button>'}<button id="back">${opt.backText||"Back"}</button></div>
+ <pre id="out">Output inga varum. (Mudhal thadava Python load aaga internet + konjam time venum.)</pre>`);
+ const ta=$("#code");ta.value=ch.starter;
+ ta.onkeydown=e=>{if(e.key==="Tab"){e.preventDefault();ta.setRangeText("    ",ta.selectionStart,ta.selectionEnd,"end")}
+  else if(e.key==="Enter"){e.preventDefault();const before=ta.value.slice(0,ta.selectionStart),line=before.split("\n").pop();let pad=line.match(/^ */)[0];if(line.trim().endsWith(":"))pad+="    ";ta.setRangeText("\n"+pad,ta.selectionStart,ta.selectionEnd,"end")}};
+ on("hint",()=>{$("#out").textContent="🤖 ORA hint "+(Math.min(hint,2)+1)+"/3: "+ch.hints[Math.min(hint,2)];hint++});
+ on("back",opt.back);
+ on("run",async()=>{
+  if(busy)return;busy=true;const out=$("#out"),btn=$("#run");btn.disabled=true;out.textContent="⏳ Running...";
+  let r;try{r=await runPy(ta.value,ch.tests)}catch(e){if(out.isConnected){out.textContent="⚠️ Python engine load aagala. Internet on panni, Chrome-la file open panni, thirumba Run pannunga.";btn.disabled=false}busy=false;return}
+  if(!out.isConnected)return;btn.disabled=false;busy=false;tries++;
+  let t=r.out?"Print output:\n"+r.out+"\n":"";
+  if(r.error)t+="❌ "+r.error+"\n"+explain(r.error);
+  else if(!r.ok)t+="❌ Test fail:\n"+r.fails.join("\n");
+  else t+="✅ Ella tests-um pass!";
+  out.textContent=t;
+  if(opt.onTry)opt.onTry(r.ok);
+  if(r.ok){beep(520,660,880);btn.disabled=true;setTimeout(()=>{if(out.isConnected)opt.win({tries,hints:hint})},900)}else beep(200);
+ });
+}
+
+/* ========== 3D ENGINE (no library) ========== */
+const cv=$("#c"),g=cv.getContext("2d");
+let W,H,F,P={x:0,z:7,yaw:Math.PI},keys={},paused=true,room=null,near=null,bob=0;
+function resize(){const q=S.set.low?.6:Math.min(devicePixelRatio||1,2);W=cv.width=innerWidth*q;H=cv.height=innerHeight*q;F=Math.min(W,H*1.3)*.75}
+addEventListener("resize",resize);
+const cam=(x,y,z)=>{const dx=x-P.x,dz=z-P.z,s=Math.sin(P.yaw),c=Math.cos(P.yaw);return[dx*c-dz*s,y-1.6-bob,dx*s+dz*c]};
+function poly(pts,fill,stroke){
+ let v=pts.map(p=>cam(...p)),o=[];
+ for(let i=0;i<v.length;i++){const a=v[i],b=v[(i+1)%v.length],ia=a[2]>.1,ib=b[2]>.1;if(ia)o.push(a);if(ia!==ib){const t=(.1-a[2])/(b[2]-a[2]);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.1])}}
+ if(o.length<2)return;g.beginPath();o.forEach((p,i)=>{const X=W/2+p[0]/p[2]*F,Y=H/2-p[1]/p[2]*F;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath();
+ if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=1.5;g.stroke()}
+}
+const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16);return`rgb(${(n>>16)*k|0},${(n>>8&255)*k|0},${(n&255)*k|0})`};
+function cube(x,y,z,w,h,d,col){
+ const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h;
+ if(P.z<c)poly([[a,y,c],[b,y,c],[b,t,c],[a,t,c]],shade(col,.55),col);
+ if(P.z>e)poly([[a,y,e],[b,y,e],[b,t,e],[a,t,e]],shade(col,.55),col);
+ if(P.x<a)poly([[a,y,c],[a,y,e],[a,t,e],[a,t,c]],shade(col,.38),col);
+ if(P.x>b)poly([[b,y,c],[b,y,e],[b,t,e],[b,t,c]],shade(col,.38),col);
+ if(t<1.6)poly([[a,t,c],[b,t,c],[b,t,e],[a,t,e]],shade(col,.75),col);
+}
+function label(x,y,z,text,col){const p=cam(x,y,z);if(p[2]<.5||p[2]>14)return;const X=W/2+p[0]/p[2]*F,Y=H/2-p[1]/p[2]*F,s=Math.max(11,Math.min(22,F*.22/p[2]));g.font=`600 ${s}px system-ui`;g.textAlign="center";g.lineWidth=4;g.strokeStyle="#050813";g.strokeText(text,X,Y);g.fillStyle=col;g.fillText(text,X,Y)}
+function makeRoom(i,mode){
+ const L=LEVELS[i],objs=[],spots=[[-6,-3],[6,-1],[-2,-7]];
+ L.clues.forEach((c,k)=>objs.push({type:"clue",x:spots[k][0],z:spots[k][1],name:c[0],text:c[1],found:false}));
+ objs.push({type:"term",x:4,z:-7,name:"Python Terminal"});
+ objs.push({type:"npc",x:-4,z:3,name:L.npc});
+ const decor=[];for(let k=0;k<8;k++){const side=k%2?8.6:-8.6,z=-7.5+Math.floor(k/2)*5,h=[[4,2,3,4],[1.5,1.5,1.5,1.5],[2.4,1,2.4,1],[3,3,1.2,1.2],[1,4,1,4],[4,4,4,4]][i][Math.floor(k/2)];decor.push({x:side,z,h,w:i===1?1.6:.9})}
+ room={i,L,objs,decor,mode};P={x:0,z:7,yaw:Math.PI};
+}
+function draw(time){
+ const L=room?room.L:LEVELS[0],col=L.col;
+ const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#050713");sky.addColorStop(.5,shade(col,.22));sky.addColorStop(1,"#070a16");g.fillStyle=sky;g.fillRect(0,0,W,H);
+ if(!room)return;
+ poly([[-10,0,-10],[10,0,-10],[10,0,10],[-10,0,10]],"#0b1022");
+ for(let k=-10;k<=10;k+=2){poly([[k,0,-10],[k,0,10]],null,shade(col,.4));poly([[-10,0,k],[10,0,k]],null,shade(col,.4))}
+ [[-10,-10,10,-10],[10,-10,10,10],[10,10,-10,10],[-10,10,-10,-10]].forEach(([a,b,c,d])=>{poly([[a,0,b],[c,0,d],[c,4.5,d],[a,4.5,b]],"#0e1430",col);for(let t=.2;t<1;t+=.2){const x=a+(c-a)*t,z=b+(d-b)*t;poly([[x,.3,z],[x,3.8,z]],null,shade(col,.55))}});
+ const spin=S.set.motion?0:time/600,list=[...room.decor.map(d=>({...d,type:"decor"})),...room.objs];
+ list.sort((a,b)=>Math.hypot(b.x-P.x,b.z-P.z)-Math.hypot(a.x-P.x,a.z-P.z));
+ for(const o of list){
+  if(o.type==="decor"){cube(o.x,0,o.z,o.w,o.h,o.w,shade2(col));cube(o.x,o.h,o.z,o.w*.6,.15,o.w*.6,col)}
+  else if(o.type==="npc"){cube(o.x,0,o.z,.5,.8,.35,"#3a4880");cube(o.x,.8,o.z,.8,.75,.4,col);cube(o.x,1.6,o.z,.45,.45,.45,"#e0b48c");label(o.x,2.4,o.z,o.name,"#fff")}
+  else if(o.type==="term"){const open=room.objs.filter(q=>q.type==="clue").every(q=>q.found);cube(o.x,0,o.z,1.4,1,.7,"#2a3568");cube(o.x,1,o.z,1.1,.8,.15,open?"#4be3a0":"#667099");label(o.x,2.2,o.z,open?"💻 Terminal OPEN":"🔒 Terminal",open?"#4be3a0":"#aab")}
+  else{cube(o.x,0,o.z,.9,.7,.9,"#27315e");const y=1.15+Math.sin(spin*1.5+o.x)*.08,r=.32,s=Math.sin(spin)*r,c=Math.cos(spin)*r,q=o.found?"#4be3a0":col,ring=[[o.x+c,y,o.z+s],[o.x-s,y,o.z+c],[o.x-c,y,o.z-s],[o.x+s,y,o.z-c]];
+   for(let k=0;k<4;k++){poly([ring[k],ring[(k+1)%4],[o.x,y+.4,o.z]],shade(q,.8),"#fff");poly([ring[k],ring[(k+1)%4],[o.x,y-.4,o.z]],shade(q,.45),q)}
+   label(o.x,2,o.z,(o.found?"✓ ":"? ")+o.name,o.found?"#4be3a0":"#fff")}
+ }
+}
+function shade2(h){const n=parseInt(h.slice(1),16),m=v=>Math.round(v*.6+20).toString(16).padStart(2,"0");return"#"+m(n>>16)+m(n>>8&255)+m(n&255)}
+
+let last=0;
+function loop(t){
+ requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;
+ if(!paused&&room){
+  const sn=S.set.sens,turn=((keys.r||keys.arrowright?1:0)-(keys.q||keys.arrowleft?1:0))*2*sn*dt;P.yaw+=turn;
+  const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),s=(keys.d?1:0)-(keys.a?1:0),v=4*dt/(f&&s?1.41:1);
+  let nx=P.x+(Math.sin(P.yaw)*f+Math.cos(P.yaw)*s)*v,nz=P.z+(Math.cos(P.yaw)*f-Math.sin(P.yaw)*s)*v;
+  nx=Math.max(-7.7,Math.min(7.7,nx));nz=Math.max(-9.4,Math.min(9.4,nz));
+  const hit=(x,z)=>room.objs.some(o=>Math.hypot(o.x-x,o.z-z)<.85);
+  if(!hit(nx,P.z))P.x=nx;if(!hit(P.x,nz))P.z=nz;
+  bob=!S.set.motion&&(f||s)?Math.sin(t/110)*.03:0;
+  near=null;let best=2.6;for(const o of room.objs){const d=Math.hypot(o.x-P.x,o.z-P.z),c=cam(o.x,1,o.z);if(d<best&&c[2]>0){best=d;near=o}}
+  const a=$("#act");a.classList.toggle("hide",!near);if(near)a.textContent=(near.type==="clue"?"🔍 Inspect ":near.type==="term"?"💻 Use ":"💬 Talk: ")+near.name+" (E)";
+ }
+ draw(t);
+}
+
+/* ========== INPUT ========== */
+addEventListener("keydown",e=>{if(e.target.matches("input,textarea,select"))return;const k=e.key.toLowerCase();if(k==="escape"||k==="p"){if(room&&!paused)pauseMenu();else if(room&&$("#resume"))resume();return}if(paused)return;keys[k]=true;if(k==="e")interact();if(k.startsWith("arrow"))e.preventDefault()});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+addEventListener("blur",()=>keys={});
+let drag=null;
+cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag!==null&&!paused){P.yaw+=(e.clientX-drag)*.006*S.set.sens;drag=e.clientX}};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+document.querySelectorAll("#pad button").forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=false;b.oncontextmenu=e=>e.preventDefault()});
+$("#act").onclick=()=>interact();$("#pauseBtn").onclick=()=>pauseMenu();
+
+/* ========== GAMEPLAY ========== */
+let team=null;
+function hud(v){["#hud","#pad","#cross"].forEach(s=>$(s).classList.toggle("hide",!v));if(!v)$("#act").classList.add("hide")}
+const who=()=>team?team.names[team.turn%team.names.length]:S.name;
+function goal(){const n=room.objs.filter(o=>o.found).length;$("#goal").innerHTML=`<b>${esc(room.L.name)}</b><br>${n<3?`Clues: ${n}/3 kandupidinga`:"💻 Terminal-ku ponga!"}${team?`<br>Turn: <b>${esc(who())}</b>`:""}`}
+function resume(){$("#screen").classList.add("hide");paused=false;hud(true);goal()}
+function modal(title,text){show(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row"><button class="main" id="ok">OK</button></div>`);on("ok",resume)}
+function interact(){
+ if(paused||!near)return;const o=near,all=()=>room.objs.filter(q=>q.type==="clue").every(q=>q.found);
+ if(o.type==="clue"){const isNew=!o.found;o.found=true;beep(600,800);const by=who();if(isNew&&team)team.turn++;modal("🔍 "+o.name,o.text+(isNew&&team?` (Found by ${by})`:""))}
+ else if(o.type==="npc")modal("💬 "+o.name,all()?"Super! Ella clues-um kidaichiduchu. Terminal-la code solve pannunga.":room.L.story+" 3 clues thedunga — glowing crystals paarunga.");
+ else if(!all())modal("🔒 Locked","Mudhalla 3 clues-um kandupidikanum.");
+ else openTerminal();
+}
+function openTerminal(){
+ const i=room.i,L=room.L,hard=predict(1)>.65,h=hard?1:0,ch=hard?L.hard:L.easy;let failed=false;
+ lab(ch,{who:team?who():null,back:resume,
+  onTry:ok=>{if(!team){S.runs++;if(ok)S.passed++;if(ok||!failed){learn(h,ok)}if(!ok)failed=true;save()}},
+  win:r=>{const xp=Math.max(50,(hard?200:120)-(r.tries-1)*10-r.hints*20);if(i===5)accuse(xp,r);else reward(i,xp,r)}});
+ toast(`ML level pick: ${hard?"Hard 🔥":"Easy 🌱"}`);
+}
+function accuse(xp,r){
+ show(`<h2>⚖️ Final Decision</h2><p>Clues-a yosichu sollunga: Ghost yaaru?</p><div class="col" style="margin-top:12px"><button data-s="0">Officer Nila</button><button data-s="1">Dr. Vex</button><button data-s="2">Robot R-7</button></div>`);
+ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{
+  if(b.dataset.s!=="1"){beep(200);toast("Adhu illa. Library card, access log, jacket-a yosinga.");return}
+  show(`<h2>🎭 Dr. Vex = Ghost!</h2><p>Kadaisi choice: Vex-a enna pannuveenga?</p><div class="col" style="margin-top:12px"><button id="e1">Arrest panni city-a paadhugaappom</button><button id="e2">Avar project-ku second chance kuduppom</button></div>`);
+  on("e1",()=>{if(!team)S.ending="Guardian Ending";reward(5,xp,r)});on("e2",()=>{if(!team)S.ending="Mentor Ending";reward(5,xp,r)});
+ });
+}
+function confetti(){if(S.set.motion)return;for(let k=0;k<60;k++){const d=document.createElement("div");d.className="conf";d.style.cssText=`left:${Math.random()*100}vw;background:hsl(${Math.random()*360},80%,65%);animation-delay:${Math.random()*.6}s`;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}}
+function reward(i,xp,r){
+ const L=LEVELS[i];
+ show(`<h2 style="text-align:center">Mission Complete!</h2><button class="gift" id="gift" aria-label="Open gift">🎁</button><p style="text-align:center">Gift-a tap pannunga</p>`);
+ on("gift",()=>{
+  let first=true;
+  if(team){team.xp+=xp;team.done=Math.max(team.done,i+1);team.turn++}
+  else{first=!S.done[i];if(first){S.done[i]={xp,tries:r.tries,hints:r.hints};S.xp+=xp;S.keys++;S.gifts.push(L.gift);S.badges.push(L.badge);S.unlocked=Math.max(S.unlocked,Math.min(5,i+1))}S.log.unshift(`${L.name}: ${r.tries} try, ${r.hints} hint`);S.log=S.log.slice(0,10);save()}
+  beep(523,659,784,1046);confetti();
+  show(`<h2>🎉 Reward Unlocked</h2>${first?`<p>⭐ +${xp} XP</p><p>🏅 Badge: <b>${L.badge}</b></p><p>🎁 ${L.gift}</p><p>🗝️ Secret Key +1</p>${i<5?`<p>🗺️ New location: <b>${LEVELS[i+1].name}</b></p>`:`<p>🏆 ${esc(team?"Team":S.ending)} — NEXORA saved!</p>`}`:"<p>Replay complete. Indha reward already vaangiteenga.</p>"}
+  <div class="row">${i<5?'<button class="main" id="next">Next Round ▶</button>':""}<button id="menu">Main Menu</button></div>`);
+  on("next",()=>enter(i+1));on("menu",menu);
+ });
+}
+function enter(i){makeRoom(i);show(`<h2 style="color:${room.L.col}">Round ${i+1}: ${room.L.name}</h2><p class="mu">${room.L.topic}</p><p style="margin:10px 0">${room.L.story}</p><p class="mu">Move: W A S D / ▲▼◀▶ • Look: drag, Q R, arrow keys • Inspect: E • Pause: P</p><div class="row"><button class="main" id="go">Start Investigation</button><button id="menu">Menu</button></div>`);on("go",resume);on("menu",menu)}
+
+/* ========== MENUS ========== */
+function menu(){
+ room=null;team=null;
+ show(`<svg viewBox="0 0 120 100" width="96" style="display:block;margin:auto" aria-label="NEXORA logo"><defs><linearGradient id="m" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#8fa3c8"/><stop offset="1" stop-color="#9b6bff"/></linearGradient></defs><ellipse cx="60" cy="50" rx="54" ry="19" fill="none" stroke="#2fd6ff" stroke-width="3" transform="rotate(-18 60 50)"/><path d="M36 80V20h13l23 37V20h13v60H72L49 43v37z" fill="url(#m)"/></svg>
+ <h1>NEXORA</h1><p class="tag">ENTER THE UNKNOWN. MASTER THE CODE.</p>
+ <div class="col"><button class="main" id="solo">🕵️ Single Player</button><button id="multi">👥 Multiplayer (same device)</button><button id="dash">📊 Dashboard</button><button id="set">⚙️ Settings</button></div>`);
+ on("solo",levelSelect);on("multi",multi);on("dash",dashboard);on("set",()=>settings(menu));
+}
+function levelSelect(){
+ show(`<h2>Mystery Map</h2><div class="col">${LEVELS.map((L,i)=>`<button data-l="${i}" ${i>S.unlocked?"disabled":""}>${S.done[i]?"✅":i>S.unlocked?"🔒":"▶"} ${i+1}. ${L.name} <span class="mu">— ${L.topic}</span></button>`).join("")}
+ <button id="bonus" ${S.keys<3?"disabled":""}>🗝️ Bonus Mission ${S.keys<3?`(3 keys venum: ${S.keys}/3)`:S.bonus?"✅":""}</button><button id="menu">Back</button></div>`);
+ document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>enter(+b.dataset.l));on("menu",menu);
+ on("bonus",()=>lab(BONUS,{back:levelSelect,win:()=>{const f=!S.bonus;if(f){S.bonus=true;S.xp+=250;S.gifts.push("🚀 Secret Jetpack");S.badges.push("Secret Solver");save()}confetti();show(`<h2>🚀 Bonus Complete</h2><p>${f?"+250 XP, Secret Jetpack, Secret Solver badge!":"Already claimed."}</p><div class="row"><button class="main" id="menu">Menu</button></div>`);on("menu",menu)}}));
+}
+function dashboard(){
+ const n=Object.keys(S.done).length,next=n<6?LEVELS[S.unlocked].name:S.bonus?"All complete 🏆":"Bonus Mission";
+ show(`<h2>📊 Player Dashboard</h2><label>Name <input type="text" id="nm" maxlength="20" value="${esc(S.name)}"></label>
+ <div class="stat"><div><b>${rank()}</b>Level</div><div><b>${S.xp}</b>XP</div><div><b>${n}/6</b>Missions</div><div><b>${S.keys}</b>Keys</div><div><b>${S.runs?Math.round(S.passed/S.runs*100):0}%</b>Accuracy</div><div><b>${S.runs}</b>Code runs</div></div>
+ <p>Progress</p><progress value="${n}" max="6" style="width:100%"></progress>
+ <p><b>Skills:</b> ${LEVELS.filter((_,i)=>S.done[i]).map(L=>L.topic).join(", ")||"—"}</p><p><b>Badges:</b> ${S.badges.join(", ")||"—"}</p><p><b>Gifts:</b> ${S.gifts.join(", ")||"—"}</p><p><b>Recommended next:</b> ${next}</p>
+ <p><b>History:</b></p><p class="mu">${S.log.map(esc).join("<br>")||"Innum mission illa."}</p>
+ <div class="row"><button class="main" id="menu">Save & Back</button></div>`);
+ on("menu",()=>{S.name=$("#nm").value.trim()||"Detective";save();menu()});
+}
+function settings(back){
+ const s=S.set,ck=(id,t,v)=>`<label>${t}<input type="checkbox" id="${id}" ${v?"checked":""}></label>`,rg=(id,t,v,a,b,st)=>`<label>${t}<input type="range" id="${id}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
+ show(`<h2>⚙️ Settings</h2>${rg("sens","Sensitivity",s.sens,.4,2,.1)}${rg("bright","Brightness",s.bright,.7,1.5,.1)}${rg("font","Text size",s.font,14,21,1)}${ck("sound","Sound",s.sound)}${ck("motion","Reduced motion",s.motion)}${ck("cb","Colorblind friendly",s.cb)}${ck("low","Low graphics (faster)",s.low)}
+ <div class="row"><button id="full">⛶ Full screen</button><button id="reset">Reset progress</button><button class="main" id="done">Done</button></div>`);
+ document.querySelectorAll("#box input").forEach(e=>e.oninput=()=>{s[e.id]=e.type==="checkbox"?e.checked:+e.value;applySet();save()});
+ on("full",()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){toast("Full screen support illa")}});
+ let sure=false;on("reset",()=>{if(!sure){sure=true;$("#reset").textContent="Sure? Tap again";return}S=Object.assign(fresh(),{set:S.set});save();toast("Progress reset");menu()});
+ on("done",back);
+}
+function pauseMenu(){show(`<h2>⏸ Paused</h2><p class="mu">Solo progress auto-save aagum.</p><div class="col"><button class="main" id="resume">Resume</button><button id="set">Settings</button><button id="menu">Main Menu</button></div>`);on("resume",resume);on("set",()=>settings(pauseMenu));on("menu",menu)}
+
+/* ========== MULTIPLAYER ========== */
+function multi(){
+ show(`<h2>👥 Multiplayer</h2><p class="mu">Ore device-la turn by turn vilaiyaadunga.</p>
+ <label>Player 1 <input type="text" id="p1" maxlength="14" value="Player 1"></label><label>Player 2 <input type="text" id="p2" maxlength="14" value="Player 2"></label><label>Player 3 <input type="text" id="p3" maxlength="14" placeholder="optional (team only)"></label><label>Player 4 <input type="text" id="p4" maxlength="14" placeholder="optional (team only)"></label>
+ <div class="col" style="margin-top:12px"><button class="main" id="duo">🤝 Team Investigation (co-op)</button><button id="battle">⚔️ Python Code Battle (2 players)</button><button id="menu">Back</button></div>`);
+ const names=()=>[1,2,3,4].map(i=>$("#p"+i).value.trim()).filter(Boolean);
+ on("menu",menu);
+ on("duo",()=>{const n=names();if(n.length<2)return toast("2 peyar venum");team={names:n,turn:0,xp:0,done:0};enter(0)});
+ on("battle",()=>{const n=names().slice(0,2);if(n.length<2)return toast("2 peyar venum");battle(n)});
+}
+function battle(n){
+ const rounds=[...LEVELS].sort(()=>Math.random()-.5).slice(0,3).map(L=>L.easy),score=[0,0];let k=0;
+ function turn(){
+  if(k===6){const w=score[0]===score[1]?"Draw! 🤝":"🏆 "+n[score[0]>score[1]?0:1]+" wins!";confetti();beep(523,659,784);show(`<h2>${esc(w)}</h2><p>${esc(n[0])}: ${score[0]}</p><p>${esc(n[1])}: ${score[1]}</p><div class="row"><button class="main" id="again">Rematch</button><button id="menu">Menu</button></div>`);on("again",()=>battle(n));on("menu",menu);return}
+  const p=k%2,r=Math.floor(k/2),ch=rounds[r];
+  show(`<h2>⚔️ Round ${r+1}/3</h2><p>Device-a <b>${esc(n[p])}</b> kitta kudunga. ${esc(n[1-p])} paakka koodaadhu!</p><p class="mu">Fast-a solve panna adhiga points (max 300). Skip = 0.</p><div class="row"><button class="main" id="go">Ready</button><button id="menu">Quit</button></div>`);
+  on("menu",menu);
+  on("go",()=>{let t0=Date.now(),wrong=0;const go=()=>{lab(ch,{who:n[p],noHint:true,backText:"Skip",back:()=>{k++;turn()},onTry:ok=>{if(!ok)wrong++},win:()=>{const pts=Math.max(50,300-Math.floor((Date.now()-t0)/1000)-wrong*20);score[p]+=pts;toast(`${n[p]} +${pts}`);k++;turn()}})};
+   if(!worker)startPy();toast("Python load aagudhu...");ready.then(()=>{t0=Date.now();go()},()=>{toast("Python load aagala. Internet check pannunga.")})});
+ }
+ turn();
+}
+
+applySet();menu();requestAnimationFrame(loop);
+try{startPy()}catch(e){}
+</script>
+</body>
+</html>
